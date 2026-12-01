@@ -8,7 +8,7 @@ _Written 2026-11-26 from the tech-lead review. `CREATIVE_DIRECTION.md` is the so
 
 - **Phase 1 is done.** The V-fold spike was built, reviewed and discarded on 2026-11-26. Its results and lessons are under Phase 1.
 - **Every decision, D1–D27, is settled.** They're listed under [Decisions](#decisions). D14–D25 were settled when planning Phase 2, and D26–D27 when step 4 started.
-- **Phase 2 is under way. Steps 1, 1b, 1c, 2 and 3 are done. Step 4 (the Workers deploy) is next.** The site is on SvelteKit 3.4.1 with adapter-static and full prerendering, and `bun audit` is clean. Its ordered steps, and the questions left for particular steps, are under Phase 2.
+- **Phase 2 is under way. Steps 1, 1b, 1c, 2, 3 and 4 are done. Step 5 (the `sectionStore` rename) is next.** The site is on SvelteKit 3.4.1 with adapter-static and full prerendering, and `bun audit` is clean. It's live and public on `shanelucy.dev` (D26). Its ordered steps, and the questions left for particular steps, are under Phase 2.
 
 ---
 
@@ -279,8 +279,8 @@ Each wing's frame is then (u, c, u × c).
   - Delete the `portfolio` Pages project. That takes down the public copy at `portfolio-2nd.pages.dev` and stops its builds.
 - **Shane's dashboard steps, any time:** the www redirect.
   - A proxied AAAA record for `www` pointing at `100::`.
-  - A Redirect Rule from `http*://www.*` to `https://${2}`, as a 301 that keeps the query string.
-- **After the first deploy.** Open `shanelucy.dev`; its certificate can take a few minutes. In devtools, check that a file under `/_app/immutable/` has the immutable `Cache-Control` and that an unknown path gets a plain 404. Check that `www.shanelucy.dev/about` lands on `shanelucy.dev/about`.
+  - A Redirect Rule from `https://www.*` to `https://${1}`, as a 301 that keeps the query string. Browsers never send plain HTTP to a `.dev` host (the whole TLD is HSTS-preloaded), so the rule only matches HTTPS. Without the zone's "Always Use HTTPS", `http://www.shanelucy.dev` gets a 522.
+- **After the first deploy.** Open `shanelucy.dev`; its certificate can take a few minutes. In devtools, check that a file under `/_app/immutable/` has the immutable `Cache-Control` and that an unknown path gets a plain 404. Check that `www.shanelucy.dev/robots.txt?x=1` lands on `shanelucy.dev/robots.txt?x=1`.
 - **Workflow.**
   - Fix Check first (Phase 2 step 1b; see Facts). Deploy only runs after a green Check.
   - Replace the `pages deploy --project-name=blog` step with a Workers deploy, and re-pin `cloudflare/wrangler-action` from v4.0.0 to v4.1.3. Wrangler itself is pinned with the action's `wranglerVersion` (D27).
@@ -426,6 +426,7 @@ It was built on `main`, never committed, and discarded after the gate.
      - An assets-only `wrangler.jsonc`, `static/_headers` for immutable caching (§9), and `deploy.yml` rewritten for Workers.
      - The Worker serves on `shanelucy.dev` alone, public (D26), and Wrangler is pinned in the workflow (D27).
      - The token and the Pages project deletion come before the push (§9).
+     - Done 2026-12-01. `shanelucy.dev` serves the site, `/_app/immutable/*` is cached as immutable, unknown paths get an empty 404, `www` 301s to the apex, and `portfolio-2nd.pages.dev` is gone.
   5. Rename `shaderStore` to `sectionStore`.
   6. Registry and per-spread sections (D9, D14). This has to be one commit, because prerendering fails the build on any `#id` link with no target.
   7. The inline `data-motion` script and the self-initialising motion store, plus MotionToggle's label fix (D25).
