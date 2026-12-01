@@ -7,7 +7,7 @@ _Written 2026-11-26 from the tech-lead review. `CREATIVE_DIRECTION.md` is the so
 ## Status
 
 - **Phase 1 is done.** The V-fold spike was built, reviewed and discarded on 2026-11-26. Its results and lessons are under Phase 1.
-- **Every decision, D1–D25, is settled.** They're listed under [Decisions](#decisions). D14–D25 were settled when planning Phase 2.
+- **Every decision, D1–D27, is settled.** They're listed under [Decisions](#decisions). D14–D25 were settled when planning Phase 2, and D26–D27 when step 4 started.
 - **Phase 2 is under way. Steps 1, 1b, 1c, 2 and 3 are done. Step 4 (the Workers deploy) is next.** The site is on SvelteKit 3.4.1 with adapter-static and full prerendering, and `bun audit` is clean. Its ordered steps, and the questions left for particular steps, are under Phase 2.
 
 ---
@@ -50,6 +50,13 @@ _Written 2026-11-26 from the tech-lead review. `CREATIVE_DIRECTION.md` is the so
   - Branch previews (`wrangler preview`) are public by default.
   - A Worker's Access tab can protect "All traffic" (`workers.dev` and previews) or "Previews only". It needs Zero Trust turned on.
   - `_headers` is honoured for static assets, and goes in the assets directory.
+  - **Checked again at step 4 (2026-12-01):**
+    - Per-Worker Access can only be switched on once the Worker exists, so the first deploy would be public until then. Account-level "Protect all Workers" also covers Workers created later (D26).
+    - Left unset, `preview_urls` follows `workers_dev`, so version URLs would be on. `wrangler.jsonc` sets it to `false` (D22).
+    - wrangler-action v4.1.3 is still the latest. Wrangler is at 4.169.1.
+    - `wrangler dev` can't serve requests under Bun: Bun's `fetch()` ignores Miniflare's dispatcher, so every request is a 503. It needs Node, which Shane's machine doesn't have on the PATH. `wrangler deploy --dry-run` works under Bun.
+    - `vite build` regenerates Kit's tsconfig itself, so the deploy job needs no `svelte-kit sync` step.
+    - The repo is public. `workflow_run`'s `branches` filter matches the branch name only, so a fork PR from a branch called `main` would pass it.
 - **Initial JS** for `/` is about 41 kB gzip today.
 
 ---
@@ -263,15 +270,19 @@ Each wing's frame is then (u, c, u × c).
 - **Target (D11, D22): Workers static assets.**
   - An assets-only `wrangler.jsonc` (no `main`) points `assets.directory` at `./build`. Deploys use `wrangler deploy` rather than `pages deploy`.
   - Before launch, every green main deploys to the Worker's `workers.dev` URL, with Access set to "All traffic", so only Shane can open it.
-- **Shane's dashboard steps.**
+- **Shane's dashboard steps, all before the push.** Pushing the step 4 commit runs Check, and a green Check fires Deploy, which creates the Worker.
   - Turn on Zero Trust if it's off.
-  - Make a token from the "Edit Cloudflare Workers" template and replace `CLOUDFLARE_API_TOKEN`. The Pages-era token almost certainly lacks Workers Scripts: Edit.
-  - After the first deploy, open the Worker's Access tab, choose "All traffic", and add a policy for his email.
+  - Make a token from the "Edit Cloudflare Workers" template and replace `CLOUDFLARE_API_TOKEN`. The Pages-era token almost certainly lacks Workers Scripts: Edit. Check that `CLOUDFLARE_ACCOUNT_ID` is set too.
+  - Check whether the `portfolio` Pages project has a live deployment, then delete the project.
+  - Workers & Pages > "Protect all Workers": choose "All traffic" and add a policy for his email (D26).
+- **After the first deploy.** Open the `workers.dev` URL and check the Access sign-in appears. Then, in devtools, check that a file under `/_app/immutable/` has the immutable `Cache-Control` and that an unknown path gets a plain 404.
 - **Workflow.**
   - Fix Check first (Phase 2 step 1b; see Facts). Deploy only runs after a green Check.
-  - Replace the `pages deploy --project-name=blog` step with a Workers deploy, and re-pin `cloudflare/wrangler-action` from v4.0.0 to v4.1.3.
+  - Replace the `pages deploy --project-name=blog` step with a Workers deploy, and re-pin `cloudflare/wrangler-action` from v4.0.0 to v4.1.3. Wrangler itself is pinned with the action's `wranglerVersion` (D27).
   - Restore `on: workflow_run`.
+  - Deploy only when the triggering run was a push to this repo, not a fork's pull request (see Facts).
   - Check out `ref: ${{ github.event.workflow_run.head_sha }}`. As written, it would deploy whatever is on main at deploy time, not the commit that passed Check.
+  - A `concurrency` group keeps deploys one at a time, so two can't race.
   - Pin `bun-version` to the local version (1.3.14) instead of `latest`, in both workflows. `check.yml` gets it in step 1b.
   - Pin Node 24 with `setup-node` (D23), in both workflows. `check.yml` gets it in step 1b.
   - Run `svelte-kit sync` after `bun install --ignore-scripts` and before eslint (`check.yml`, step 1b).
@@ -355,6 +366,11 @@ All settled on 2026-11-26.
   - `reset.css` uses `text-size-adjust: 100%`, not `none`.
   - Set `version.pollInterval: 0`, and pin `typescript` to `~6.0.3`.
   - Each extra lands with the Phase 2 step that already touches the same files (placed 2026-11-27; see Phase 2).
+- **D26. Access before the first deploy** (2026-12-01):
+  - Account-level "Protect all Workers" on "All traffic", switched on before the first push, so the Worker is never public.
+  - It only works while `portfolio` is the only Worker in the account; any other Worker would be locked too.
+  - At launch, add a Worker-level bypass on `portfolio`, or turn the account-level protection off. (Rejected: a placeholder Worker created in the dashboard; per-Worker Access after the first deploy, which leaves a gap.)
+- **D27. Wrangler source** (2026-12-01): pinned in `deploy.yml` with the action's `wranglerVersion`, not a devDependency. Only the deploy job needs it, so its dependency tree stays out of `bun.lock`, `bun audit` and every Check install. The cost is a version string nothing bumps automatically.
 
 ---
 
@@ -401,6 +417,9 @@ It was built on `main`, never committed, and discarded after the gate.
        - It matches any `scene` path segment, on purpose, because a relative `./scene/…` can't be tied back to `book`.
      - Done 2026-11-27. The entry point is `bun run size` (`scripts/check-size.ts`, with the logic in `scripts/initial-js-size.ts`), and it runs in CI after Build. Initial JS was 45.09 kB gzip across 10 files.
   4. The Workers deploy (D11, D22, D23), plus Shane's dashboard steps (§9), including the existing Pages project (see Facts).
+     - An assets-only `wrangler.jsonc`, `static/_headers` for immutable caching (§9), and `deploy.yml` rewritten for Workers.
+     - Access is account-wide before the first push (D26), and Wrangler is pinned in the workflow (D27).
+     - Every dashboard step comes before the push (§9).
   5. Rename `shaderStore` to `sectionStore`.
   6. Registry and per-spread sections (D9, D14). This has to be one commit, because prerendering fails the build on any `#id` link with no target.
   7. The inline `data-motion` script and the self-initialising motion store, plus MotionToggle's label fix (D25).
@@ -456,6 +475,7 @@ It was built on `main`, never committed, and discarded after the gate.
 ### Phase 8: Launch [S]
 
 - Production deploy, custom domain, smoke test.
+- Lift Access (D26): a Worker-level bypass on `portfolio`, or account-level protection off.
 
 ---
 
