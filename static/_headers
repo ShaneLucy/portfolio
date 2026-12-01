@@ -1,0 +1,5 @@
+# Kit's hashed build output never changes under the same name, so browsers can keep it forever.
+# The detach drops Workers' default `public, max-age=0, must-revalidate` instead of joining onto it.
+/_app/immutable/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

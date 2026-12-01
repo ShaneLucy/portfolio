@@ -1,0 +1,13 @@
+// Assets-only Worker (D11, D22). With no `main` script, every request is served from build/.
+{
+  "name": "portfolio",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./build",
+    // Unknown paths get a plain 404 rather than a fallback page (D22)
+    "not_found_handling": "none"
+  },
+  "workers_dev": true,
+  // No previews before launch (D22). Left unset, version URLs would follow workers_dev and switch on.
+  "preview_urls": false
+}
