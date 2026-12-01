@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found — Shane Lucy</title>
+    <style>
+      @font-face {
+        font-family: "Fraunces Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url("/fonts/fraunces-latin-wght-normal.woff2") format("woff2-variations");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+          U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
+      @font-face {
+        font-family: "Inter Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
+          U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
+      :root {
+        --text-base: clamp(1rem, 0.925rem + 0.375vw, 1.125rem);
+        --text-2xl: clamp(2.441rem, 1.9rem + 2.7vw, 4rem);
+        --leading-tight: 1.1;
+        --leading-normal: 1.5;
+        --tracking-tight: -0.03em;
+        --surface-base: oklch(6% 0.012 270deg);
+        --text-primary: oklch(95% 0.008 270deg);
+        --text-secondary: oklch(92% 0.008 270deg);
+        --link: oklch(85% 0 0deg);
+        --focus-ring: oklch(85% 0 0deg);
+        --grid-margin: clamp(1.5rem, 5vw, 4rem);
+        --space-3: 0.75rem;
+        --space-6: 1.5rem;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        font-size: 100%;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+        color-scheme: dark;
+      }
+
+      body {
+        min-height: 100svh;
+        background-color: var(--surface-base);
+        color: var(--text-primary);
+        font-family: "Inter Variable", Inter, system-ui, sans-serif;
+        font-size: var(--text-base);
+        line-height: var(--leading-normal);
+        font-variation-settings: "wght" 400;
+      }
+
+      main {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        gap: var(--space-6);
+        min-height: 100svh;
+        max-width: 40rem;
+        padding: var(--space-6) var(--grid-margin);
+        margin-inline: auto;
+      }
+
+      h1 {
+        font-family: "Fraunces Variable", Fraunces, Georgia, serif;
+        font-size: var(--text-2xl);
+        font-variation-settings: "wght" 700;
+        line-height: var(--leading-tight);
+        letter-spacing: var(--tracking-tight);
+        overflow-wrap: break-word;
+        text-wrap: balance;
+      }
+
+      p {
+        color: var(--text-secondary);
+      }
+
+      a {
+        display: inline-block;
+        padding-block: var(--space-3);
+        color: var(--link);
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+      }
+
+      a:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 3px;
+        border-radius: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Page not found</h1>
+      <p>There's nothing at this address. It may have moved, or the link may be wrong.</p>
+      <a href="/">Go to the home page</a>
+    </main>
+  </body>
+</html>

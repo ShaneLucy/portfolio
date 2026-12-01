@@ -4,8 +4,8 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./build",
-    // Unknown paths get a plain 404 rather than a fallback page (D22)
-    "not_found_handling": "none"
+    // Unknown paths get static/404.html with a 404 status, at any depth (D28)
+    "not_found_handling": "404-page"
   },
   // shanelucy.dev is the site's only URL (D26). Cloudflare creates its DNS record and certificate.
   "routes": [{ "pattern": "shanelucy.dev", "custom_domain": true }],

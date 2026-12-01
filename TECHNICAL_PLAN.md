@@ -7,7 +7,7 @@ _Written 2026-11-26 from the tech-lead review. `CREATIVE_DIRECTION.md` is the so
 ## Status
 
 - **Phase 1 is done.** The V-fold spike was built, reviewed and discarded on 2026-11-26. Its results and lessons are under Phase 1.
-- **Every decision, D1–D27, is settled.** They're listed under [Decisions](#decisions). D14–D25 were settled when planning Phase 2, and D26–D27 when step 4 started.
+- **Every decision, D1–D28, is settled.** They're listed under [Decisions](#decisions). D14–D25 were settled when planning Phase 2, and D26–D28 during step 4.
 - **Phase 2 is under way. Steps 1, 1b, 1c, 2, 3 and 4 are done. Step 5 (the `sectionStore` rename) is next.** The site is on SvelteKit 3.4.1 with adapter-static and full prerendering, and `bun audit` is clean. It's live and public on `shanelucy.dev` (D26). Its ordered steps, and the questions left for particular steps, are under Phase 2.
 
 ---
@@ -359,7 +359,7 @@ All settled on 2026-11-26.
 - **D22. Pre-launch deploys** (the `workers.dev` URL and Access were replaced by D26):
   - Every green main deploys to the Worker's `workers.dev` URL, with Access on "All traffic" until launch.
   - There are no branch previews.
-  - The Worker is named `portfolio`, and it serves a plain 404.
+  - The Worker is named `portfolio`, and it serves a plain 404. (Replaced by D28's static 404 page.)
 - **D23. CI runtime:** `setup-node` pinned to Node 24, with bun pinned to the local version. Bun runs Vite under Node when Node is on the PATH, so CI builds on Node and Shane's machine builds on Bun.
 - **D24. Size check:**
   - It reads `build/index.html`, follows its modulepreload links and the bootstrap script's imports, and gzips each file.
@@ -377,6 +377,11 @@ All settled on 2026-11-26.
   - `www.shanelucy.dev` redirects to the apex with a zone Redirect Rule (§9).
   - (Rejected: Pages deployed from CI, because its `pages.dev` and per-deploy URLs can't be switched off; Access until launch.)
 - **D27. Wrangler source** (2026-12-01): pinned in `deploy.yml` with the action's `wranglerVersion`, not a devDependency. Only the deploy job needs it, so its dependency tree stays out of `bun.lock`, `bun audit` and every Check install. The cost is a version string nothing bumps automatically.
+- **D28. 404 page** (2026-12-01): unknown paths get a hand-written `static/404.html` with a 404 status, through `not_found_handling: "404-page"`. Once the site was public, the empty 404 meant visitors saw the browser's own error page.
+  - It's plain HTML with no JavaScript, and every URL in it is root-absolute, because it's served at any depth.
+  - Its colours and type come from `tokens.css`, copied under the same custom property names. It uses the real fonts: fontsource's Latin variable woff2s for Fraunces and Inter are copied into `static/fonts/`.
+  - A drift test (`test/static/404.test.ts`) fails when a copied token or font file no longer matches its source, so a palette change or a fontsource update has to bring the 404 along.
+  - (Rejected: a Kit route, because Kit's relative `./_app/` asset paths break at nested URLs and the layout's same-page nav anchors fail prerendering, so it needed route groups and `paths.relative: false`; system fallback fonts; leaving it until Phase 7.)
 
 ---
 
@@ -427,6 +432,7 @@ It was built on `main`, never committed, and discarded after the gate.
      - The Worker serves on `shanelucy.dev` alone, public (D26), and Wrangler is pinned in the workflow (D27).
      - The token and the Pages project deletion come before the push (§9).
      - Done 2026-12-01. `shanelucy.dev` serves the site, `/_app/immutable/*` is cached as immutable, unknown paths get an empty 404, `www` 301s to the apex, and `portfolio-2nd.pages.dev` is gone.
+     - **Step 4b: the 404 page (D28)**, as its own commit. Done 2026-12-01; checked at 320 px, on desktop and at 400% zoom, served at a nested path.
   5. Rename `shaderStore` to `sectionStore`.
   6. Registry and per-spread sections (D9, D14). This has to be one commit, because prerendering fails the build on any `#id` link with no target.
   7. The inline `data-motion` script and the self-initialising motion store, plus MotionToggle's label fix (D25).
