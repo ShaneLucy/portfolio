@@ -45,14 +45,18 @@ _Written 2026-11-26 from the tech-lead review. `CREATIVE_DIRECTION.md` is the so
   - The generated tsconfig lives in `node_modules/$app`, so CI needs `svelte-kit sync` before eslint.
 - **Prerendering checks anchors.** Prerendering fails the build on a same-page `#id` link with no matching id.
 - **Cloudflare.**
-  - A Cloudflare **Pages** project named `portfolio` is connected to this repo through Cloudflare's GitHub app. It builds on every push and fails. It's left alone until step 4 (Shane, 2026-11-27). Then: check whether any older deployment is live, and delete the project before the `portfolio` Worker is created.
+  - A Cloudflare **Pages** project named `portfolio` is connected to this repo through Cloudflare's GitHub app. It builds on every push, whether Check passes or not. It's left alone until step 4 (Shane, 2026-11-27). Then it gets deleted before the `portfolio` Worker is created.
+    - Corrected 2026-12-01: its builds no longer fail. The site is live and public at `portfolio-2nd.pages.dev`.
   - Workers "preview URLs" are now called version URLs.
   - Branch previews (`wrangler preview`) are public by default.
   - A Worker's Access tab can protect "All traffic" (`workers.dev` and previews) or "Previews only". It needs Zero Trust turned on.
   - `_headers` is honoured for static assets, and goes in the assets directory.
   - **Checked again at step 4 (2026-12-01):**
-    - Per-Worker Access can only be switched on once the Worker exists, so the first deploy would be public until then. Account-level "Protect all Workers" also covers Workers created later (D26).
-    - Left unset, `preview_urls` follows `workers_dev`, so version URLs would be on. `wrangler.jsonc` sets it to `false` (D22).
+    - Nothing in the static site needs Workers over Pages: Pages has `_headers`, rollbacks and previews, and CI can gate it on Check with `wrangler pages deploy`. Workers won for two reasons. Cloudflare is putting its new work there. And a Worker can serve on a custom domain alone, while a Pages project always answers on its `pages.dev` URL and a hash URL per deploy, which can only be redirected or locked (D26).
+    - `shanelucy.dev` has no DNS record and serves nothing. The blog is on `blog.shanelucy.dev`. The zone is on Cloudflare.
+    - A custom domain needs a token with Zone > Workers Routes > Write on that zone. The "Edit Cloudflare Workers" template includes it. Cloudflare creates the DNS record and certificate, and refuses a hostname that already has a CNAME.
+    - A www-to-apex redirect is a zone Redirect Rule. It needs a proxied placeholder record for `www` (AAAA `100::`), because an assets-only Worker can't redirect by hostname.
+    - `workers_dev` defaults to `false` once there are routes. Left unset, `preview_urls` keeps whatever was set before. `wrangler.jsonc` sets both to `false` (D26).
     - wrangler-action v4.1.3 is still the latest. Wrangler is at 4.169.1.
     - `wrangler dev` can't serve requests under Bun: Bun's `fetch()` ignores Miniflare's dispatcher, so every request is a 503. It needs Node, which Shane's machine doesn't have on the PATH. `wrangler deploy --dry-run` works under Bun.
     - `vite build` regenerates Kit's tsconfig itself, so the deploy job needs no `svelte-kit sync` step.
@@ -267,15 +271,16 @@ Each wing's frame is then (u, c, u × c).
 ## 9. Deployment
 
 - **Build.** `adapter-static`, `prerender = true`, SSR on, `strict: true`.
-- **Target (D11, D22): Workers static assets.**
+- **Target (D11, D26): Workers static assets on `shanelucy.dev`.**
   - An assets-only `wrangler.jsonc` (no `main`) points `assets.directory` at `./build`. Deploys use `wrangler deploy` rather than `pages deploy`.
-  - Before launch, every green main deploys to the Worker's `workers.dev` URL, with Access set to "All traffic", so only Shane can open it.
-- **Shane's dashboard steps, all before the push.** Pushing the step 4 commit runs Check, and a green Check fires Deploy, which creates the Worker.
-  - Turn on Zero Trust if it's off.
-  - Make a token from the "Edit Cloudflare Workers" template and replace `CLOUDFLARE_API_TOKEN`. The Pages-era token almost certainly lacks Workers Scripts: Edit. Check that `CLOUDFLARE_ACCOUNT_ID` is set too.
-  - Check whether the `portfolio` Pages project has a live deployment, then delete the project.
-  - Workers & Pages > "Protect all Workers": choose "All traffic" and add a policy for his email (D26).
-- **After the first deploy.** Open the `workers.dev` URL and check the Access sign-in appears. Then, in devtools, check that a file under `/_app/immutable/` has the immutable `Cache-Control` and that an unknown path gets a plain 404.
+  - Every green main deploys to `shanelucy.dev`, public. There's no `workers.dev` URL and there are no version URLs.
+- **Shane's dashboard steps, before the push.** Pushing the step 4 commits runs Check, and a green Check fires Deploy, which creates the Worker.
+  - Make a token from the "Edit Cloudflare Workers" template, with its zone resources set to `shanelucy.dev`, and replace `CLOUDFLARE_API_TOKEN`. The Pages-era token almost certainly lacks Workers Scripts: Edit and Workers Routes: Edit. Check that `CLOUDFLARE_ACCOUNT_ID` is set too.
+  - Delete the `portfolio` Pages project. That takes down the public copy at `portfolio-2nd.pages.dev` and stops its builds.
+- **Shane's dashboard steps, any time:** the www redirect.
+  - A proxied AAAA record for `www` pointing at `100::`.
+  - A Redirect Rule from `http*://www.*` to `https://${2}`, as a 301 that keeps the query string.
+- **After the first deploy.** Open `shanelucy.dev`; its certificate can take a few minutes. In devtools, check that a file under `/_app/immutable/` has the immutable `Cache-Control` and that an unknown path gets a plain 404. Check that `www.shanelucy.dev/about` lands on `shanelucy.dev/about`.
 - **Workflow.**
   - Fix Check first (Phase 2 step 1b; see Facts). Deploy only runs after a green Check.
   - Replace the `pages deploy --project-name=blog` step with a Workers deploy, and re-pin `cloudflare/wrangler-action` from v4.0.0 to v4.1.3. Wrangler itself is pinned with the action's `wranglerVersion` (D27).
@@ -330,7 +335,7 @@ All settled on 2026-11-26.
 - **D8. Cover:** raised relief. Cut letters on thin spacers, not moving, with the cover's light doing the work. Contact's envelope goes on the last inside spread, because a closed book's outside has no fold to drive a pop-up.
 - **D9. Sections:** one DOM section per spread, generated from the registry. The rail shows every spread, and the top nav's Projects link points at the first project spread.
 - **D10. JS budget:** initial JS ≤ 150 kB gzip, the deferred 3D chunk ≤ 200 kB gzip, textures ≤ 250 kB, all enforced in CI. The spike's chunk measured 152 kB.
-- **D11. Cloudflare:** Workers static assets, not Pages. Builds deploy to private preview URLs behind Cloudflare Access before launch.
+- **D11. Cloudflare:** Workers static assets, not Pages. Builds deploy to private preview URLs behind Cloudflare Access before launch. (The private previews were replaced by D26.)
 - **D12. Browser tests:** none in CI. Vitest plus the manual checklists (§7, §8). axe is run by hand.
 - **D13. Light:** fixed on every device and placed per spread, easing between poses as pages turn. Scroll is the only interaction, with no pointer lamp and no drift on phones. This replaced the pointer-driven lamp the same day.
 - **D14. Sections:**
@@ -351,7 +356,7 @@ All settled on 2026-11-26.
   - It stays dark.
   - Teardown adds a neutral `--link` and retunes `--focus-ring` and the `--nav-*` tokens to neutral.
   - The real palette comes once the creative questions are settled.
-- **D22. Pre-launch deploys:**
+- **D22. Pre-launch deploys** (the `workers.dev` URL and Access were replaced by D26):
   - Every green main deploys to the Worker's `workers.dev` URL, with Access on "All traffic" until launch.
   - There are no branch previews.
   - The Worker is named `portfolio`, and it serves a plain 404.
@@ -366,10 +371,11 @@ All settled on 2026-11-26.
   - `reset.css` uses `text-size-adjust: 100%`, not `none`.
   - Set `version.pollInterval: 0`, and pin `typescript` to `~6.0.3`.
   - Each extra lands with the Phase 2 step that already touches the same files (placed 2026-11-27; see Phase 2).
-- **D26. Access before the first deploy** (2026-12-01):
-  - Account-level "Protect all Workers" on "All traffic", switched on before the first push, so the Worker is never public.
-  - It only works while `portfolio` is the only Worker in the account; any other Worker would be locked too.
-  - At launch, add a Worker-level bypass on `portfolio`, or turn the account-level protection off. (Rejected: a placeholder Worker created in the dashboard; per-Worker Access after the first deploy, which leaves a gap.)
+- **D26. Domain and visibility** (2026-12-01; it replaced the same day's account-wide Access plan):
+  - The Worker serves on `shanelucy.dev` alone, as a custom domain. `workers_dev` and `preview_urls` are off, so there are no generated URLs.
+  - It's public from the first deploy. That replaces D22's Access and private `workers.dev` URL, and it means the in-progress site is visible while it's being built. Shane chose this knowing it reverses D22 and the all-at-once launch.
+  - `www.shanelucy.dev` redirects to the apex with a zone Redirect Rule (§9).
+  - (Rejected: Pages deployed from CI, because its `pages.dev` and per-deploy URLs can't be switched off; Access until launch.)
 - **D27. Wrangler source** (2026-12-01): pinned in `deploy.yml` with the action's `wranglerVersion`, not a devDependency. Only the deploy job needs it, so its dependency tree stays out of `bun.lock`, `bun audit` and every Check install. The cost is a version string nothing bumps automatically.
 
 ---
@@ -418,8 +424,8 @@ It was built on `main`, never committed, and discarded after the gate.
      - Done 2026-11-27. The entry point is `bun run size` (`scripts/check-size.ts`, with the logic in `scripts/initial-js-size.ts`), and it runs in CI after Build. Initial JS was 45.09 kB gzip across 10 files.
   4. The Workers deploy (D11, D22, D23), plus Shane's dashboard steps (§9), including the existing Pages project (see Facts).
      - An assets-only `wrangler.jsonc`, `static/_headers` for immutable caching (§9), and `deploy.yml` rewritten for Workers.
-     - Access is account-wide before the first push (D26), and Wrangler is pinned in the workflow (D27).
-     - Every dashboard step comes before the push (§9).
+     - The Worker serves on `shanelucy.dev` alone, public (D26), and Wrangler is pinned in the workflow (D27).
+     - The token and the Pages project deletion come before the push (§9).
   5. Rename `shaderStore` to `sectionStore`.
   6. Registry and per-spread sections (D9, D14). This has to be one commit, because prerendering fails the build on any `#id` link with no target.
   7. The inline `data-motion` script and the self-initialising motion store, plus MotionToggle's label fix (D25).
@@ -431,7 +437,7 @@ It was built on `main`, never committed, and discarded after the gate.
   - Step 7: whether `data-motion` holds the resolved mode, kept current by the store, or only the stored override (the lean is the resolved mode).
   - Step 8: the state machine's shape (a snapshot function or a reducer), its file, whether `failed` lasts for the rest of the session, and whether it's wired in now with live mode switched off (the lean is a snapshot function at `src/lib/book/stage-state.ts`, wired in now).
   - Step 10: the phone band's height (the lean is width ÷ aspect ratio, capped at about 40svh).
-- **Exit:** the whole site works end to end in still mode at 320 px, 200% and 400% zoom, and axe (run by hand) is clean. Also check on a real phone through the Access-protected URL. The reduced-motion version gets built first; live mode only ever adds to it.
+- **Exit:** the whole site works end to end in still mode at 320 px, 200% and 400% zoom, and axe (run by hand) is clean. Also check on a real phone at `shanelucy.dev`. The reduced-motion version gets built first; live mode only ever adds to it.
 
 ### Phase 3: Engine [XL]
 
@@ -474,15 +480,14 @@ It was built on `main`, never committed, and discarded after the gate.
 
 ### Phase 8: Launch [S]
 
-- Production deploy, custom domain, smoke test.
-- Lift Access (D26): a Worker-level bypass on `portfolio`, or account-level protection off.
+- Smoke test. The site has been public on `shanelucy.dev` since Phase 2 step 4 (D26), so there's no domain or deploy work left for launch.
 
 ---
 
 ## Risks, Ranked
 
-1. **Stalling.** Five or six bespoke spreads, no deadline, an all-at-once launch, and the last attempt sat idle for four months.
-   - _Mitigation:_ spike first; building still mode first means a complete book exists early; one spread at a time behind an exit gate; previews on a real phone keep it tangible.
+1. **Stalling.** Five or six bespoke spreads, no deadline, and the last attempt sat idle for four months.
+   - _Mitigation:_ spike first; building still mode first means a complete book exists early; one spread at a time behind an exit gate; the site is live on `shanelucy.dev` throughout (D26), which keeps it tangible.
 2. **White on white looks CG.** The crux is soft-shadow quality against the phone's frame budget.
    - _Mitigation:_ compare the spike against a real photo; PCSS on desktop and PCF on mobile; bounce fill; crease AO.
 3. **Mechanics that look fake or clip.**
@@ -512,4 +517,5 @@ It was built on `main`, never committed, and discarded after the gate.
 - [@pmndrs/vanilla (pcss)](https://socket.dev/npm/package/@pmndrs/vanilla)
 - [Cloudflare: migrate from Pages to Workers](https://developers.cloudflare.com/workers/static-assets/migrate-from-pages/), [Cloudflare: Pages and Workers converging](https://blog.cloudflare.com/pages-and-workers-are-converging-into-one-experience/)
 - Phase 2 planning: [migrating to SvelteKit 3](https://svelte.dev/docs/kit/migrating-to-sveltekit-3), [sv migrate](https://svelte.dev/docs/cli/sv-migrate), [Workers static assets headers](https://developers.cloudflare.com/workers/static-assets/headers/), [Workers versions and deployments](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/), [Workers previews](https://developers.cloudflare.com/workers/configuration/previews/), [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/), [API token templates](https://developers.cloudflare.com/fundamentals/api/reference/template/), [wrangler-action](https://github.com/cloudflare/wrangler-action)
+- Phase 2 step 4: [migrate from Pages to Workers](https://developers.cloudflare.com/workers/static-assets/migration-guides/migrate-from-pages/), [Workers Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/), [Workers roles and permissions](https://developers.cloudflare.com/workers/authorization/workers/), [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/), [redirect from www to root](https://developers.cloudflare.com/rules/url-forwarding/examples/redirect-www-to-root/)
 - [Chromium SwiftShader docs](https://chromium.googlesource.com/chromium/src/+/da170c2267b2201954efe1c8fa5d2d89ab09f7bf/docs/gpu/swiftshader.md)
